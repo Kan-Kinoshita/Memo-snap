@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Field Log">
+<title>Oliver — Field Log</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  :root {
+    --bg: #1c1a15;
+    --bg2: #211e18;
+    --bg3: #141210;
+    --border: #2e2a20;
+    --text: #c8b99a;
+    --text-dim: #5a5040;
+    --text-faint: #3a3528;
+    --gold: #d4a843;
+    --green: #7fb069;
+    --blue: #6a9fb5;
+    --orange: #c47c5a;
+    --purple: #9b8ec4;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Courier New', Courier, monospace;
+    min-height: 100vh;
+    min-height: -webkit-fill-available;
+    padding-bottom: env(safe-area-inset-bottom, 20px);
+  }
+
+  .wrap { max-width: 620px; margin: 0 auto; padding-bottom: 80px; }
+
+  /* Header */
+  .header {
+    padding: 20px 20px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: flex-end; justify-content: space-between;
+    position: sticky; top: 0; background: var(--bg); z-index: 10;
+  }
+  .header-label { font-size: 10px; letter-spacing: 4px; color: var(--text-dim); margin-bottom: 3px; }
+  .header-name { font-size: 20px; letter-spacing: 1px; color: #e0d0b0; }
+  .header-count { font-size: 26px; color: var(--gold); line-height: 1; text-align: right; }
+  .header-count-label { font-size: 9px; letter-spacing: 3px; color: var(--text-faint); }
+
+  /* Input box */
+  .input-box {
+    margin: 14px 14px 0;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    transition: border-color 0.15s;
+    overflow: hidden;
+  }
+  .input-box.active-idea    { border-color: #d4a84355; }
+  .input-box.active-physical{ border-color: #7fb06955; }
+  .input-box.active-book    { border-color: #6a9fb555; }
+  .input-box.active-people  { border-color: #c47c5a55; }
+  .input-box.active-todo    { border-color: #9b8ec455; }
+  .input-box.flash          { background: #2a2515; }
+
+  /* Category tabs */
+  .cat-tabs { display: flex; border-bottom: 1px solid var(--border); }
+  .cat-tab {
+    flex: 1; padding: 11px 0; background: none; border: none;
+    border-bottom: 2px solid transparent;
+    cursor: pointer; font-size: 18px;
+    transition: all 0.15s; opacity: 0.35;
+  }
+  .cat-tab.active { opacity: 1; }
+  .cat-tab.active-idea    { border-bottom-color: var(--gold); }
+  .cat-tab.active-physical{ border-bottom-color: var(--green); }
+  .cat-tab.active-book    { border-bottom-color: var(--blue); }
+  .cat-tab.active-people  { border-bottom-color: var(--orange); }
+  .cat-tab.active-todo    { border-bottom-color: var(--purple); }
+
+  .input-inner { padding: 12px 14px; }
+  .cat-label { font-size: 9px; letter-spacing: 3px; margin-bottom: 8px; opacity: 0.8; }
+  .cat-label.idea     { color: var(--gold); }
+  .cat-label.physical { color: var(--green); }
+  .cat-label.book     { color: var(--blue); }
+  .cat-label.people   { color: var(--orange); }
+  .cat-label.todo     { color: var(--purple); }
+
+  textarea {
+    width: 100%; background: none; border: none; outline: none;
+    color: var(--text); font-size: 14px; font-family: inherit;
+    line-height: 1.7; resize: none; min-height: 72px;
+  }
+  textarea::placeholder { color: var(--text-faint); }
+  textarea:disabled { opacity: 0.3; }
+
+  .input-footer {
+    display: flex; justify-content: space-between; align-items: center; margin-top: 8px;
+  }
+  .input-hint { font-size: 9px; color: var(--text-faint); letter-spacing: 2px; }
+
+  .btn-log {
+    padding: 7px 20px; border: none; border-radius: 2px;
+    font-size: 11px; font-family: inherit; letter-spacing: 2px; font-weight: 700;
+    cursor: pointer; transition: all 0.15s;
+    background: var(--border); color: var(--text-faint);
+  }
+  .btn-log.ready-idea     { background: var(--gold);   color: var(--bg); }
+  .btn-log.ready-physical { background: var(--green);  color: var(--bg); }
+  .btn-log.ready-book     { background: var(--blue);   color: var(--bg); }
+  .btn-log.ready-people   { background: var(--orange); color: var(--bg); }
+  .btn-log.ready-todo     { background: var(--purple); color: var(--bg); }
+
+  /* Filter bar */
+  .filter-bar {
+    display: flex; align-items: center; margin: 18px 14px 0;
+    border-bottom: 1px solid var(--border); padding-bottom: 0;
+  }
+  .filter-btn {
+    background: none; border: none; padding: 6px 12px;
+    font-size: 10px; letter-spacing: 2px; cursor: pointer;
+    font-family: inherit; color: var(--text-dim);
+    border-bottom: 1px solid transparent; transition: all 0.15s;
+  }
+  .filter-btn.active { color: var(--text); border-bottom-color: var(--text); }
+  .filter-emoji {
+    background: none; border: none; padding: 6px 8px;
+    font-size: 15px; cursor: pointer; opacity: 0.35;
+    border-bottom: 1px solid transparent; transition: all 0.15s;
+  }
+  .filter-emoji.active { opacity: 1; }
+  .filter-emoji.active-idea    { border-bottom-color: var(--gold); }
+  .filter-emoji.active-physical{ border-bottom-color: var(--green); }
+  .filter-emoji.active-book    { border-bottom-color: var(--blue); }
+  .filter-emoji.active-people  { border-bottom-color: var(--orange); }
+  .filter-emoji.active-todo    { border-bottom-color: var(--purple); }
+  .filter-count { margin-left: auto; font-size: 9px; color: var(--text-faint); letter-spacing: 2px; padding: 6px 0; }
+
+  /* Log entries */
+  .entries { margin: 0 14px; }
+
+  .day-divider {
+    display: flex; align-items: center; gap: 10px; padding: 18px 0 8px;
+  }
+  .day-label { font-size: 9px; letter-spacing: 4px; color: var(--text-dim); white-space: nowrap; }
+  .day-line { flex: 1; height: 1px; background: var(--border); }
+  .day-count { font-size: 9px; color: var(--text-faint); letter-spacing: 1px; }
+
+  .log-item {
+    display: flex; gap: 10px; padding: 10px 0;
+    border-bottom: 1px solid #222018;
+    transition: opacity 0.2s;
+  }
+  .log-item.done { opacity: 0.35; }
+
+  .log-cat-col {
+    width: 26px; flex-shrink: 0;
+    display: flex; flex-direction: column; align-items: center; padding-top: 2px; gap: 4px;
+  }
+  .log-cat-emoji { font-size: 14px; }
+  .log-cat-line { width: 1px; flex: 1; min-height: 8px; }
+  .log-cat-line.idea     { background: #d4a84322; }
+  .log-cat-line.physical { background: #7fb06922; }
+  .log-cat-line.book     { background: #6a9fb522; }
+  .log-cat-line.people   { background: #c47c5a22; }
+  .log-cat-line.todo     { background: #9b8ec422; }
+
+  .log-content { flex: 1; min-width: 0; }
+  .log-text {
+    font-size: 13px; line-height: 1.7; color: var(--text);
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .log-text.done-text { text-decoration: line-through; }
+  .log-time { font-size: 9px; color: var(--text-faint); letter-spacing: 2px; margin-top: 4px; }
+
+  .log-actions { display: flex; flex-direction: column; gap: 5px; flex-shrink: 0; }
+  .btn-check, .btn-del {
+    width: 24px; height: 24px; border-radius: 2px;
+    cursor: pointer; font-size: 11px;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s;
+  }
+  .btn-check {
+    background: none; border: 1px solid #3a3528; color: #3a3528;
+  }
+  .btn-check.checked-todo { background: var(--purple); border-color: var(--purple); color: var(--bg); }
+  .btn-del {
+    background: none; border: 1px solid #2a2518; color: #3a3028;
+  }
+  .btn-del:hover { border-color: #5a3028; color: #7a4038; }
+
+  /* Empty state */
+  .empty {
+    text-align: center; padding: 60px 20px; color: var(--text-faint);
+  }
+  .empty-icon { font-size: 30px; margin-bottom: 12px; }
+  .empty-text { font-size: 11px; letter-spacing: 3px; }
+
+  /* Mobile safe area */
+  @supports (padding-bottom: env(safe-area-inset-bottom)) {
+    .wrap { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Header -->
+  <div class="header">
+    <div>
+      <div class="header-label">FIELD LOG</div>
+      <div class="header-name">Oliver</div>
+    </div>
+    <div>
+      <div class="header-count" id="today-count">0</div>
+      <div class="header-count-label">TODAY</div>
+    </div>
+  </div>
+
+  <!-- Input -->
+  <div class="input-box" id="input-box">
+    <div class="cat-tabs">
+      <button class="cat-tab" data-cat="idea"     onclick="selectCat('idea')"     title="アイデア">💡</button>
+      <button class="cat-tab" data-cat="physical" onclick="selectCat('physical')" title="フィジカル">💪</button>
+      <button class="cat-tab" data-cat="book"     onclick="selectCat('book')"     title="読書・言葉">📖</button>
+      <button class="cat-tab" data-cat="people"   onclick="selectCat('people')"   title="人・気づき">👥</button>
+      <button class="cat-tab" data-cat="todo"     onclick="selectCat('todo')"     title="やること">✅</button>
+    </div>
+    <div class="input-inner">
+      <div class="cat-label" id="cat-label" style="display:none"></div>
+      <textarea id="log-input" placeholder="カテゴリを選んで入力…" disabled
+        oninput="onInput()" onkeydown="onKeyDown(event)"></textarea>
+      <div class="input-footer">
+        <span class="input-hint" id="input-hint"></span>
+        <button class="btn-log" id="btn-log" onclick="submitLog()">LOG →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filter -->
+  <div class="filter-bar">
+    <button class="filter-btn active" id="filter-all" onclick="setFilter('all')">ALL</button>
+    <button class="filter-emoji" id="filter-idea"     onclick="setFilter('idea')"    >💡</button>
+    <button class="filter-emoji" id="filter-physical" onclick="setFilter('physical')">💪</button>
+    <button class="filter-emoji" id="filter-book"     onclick="setFilter('book')"    >📖</button>
+    <button class="filter-emoji" id="filter-people"   onclick="setFilter('people')"  >👥</button>
+    <button class="filter-emoji" id="filter-todo"     onclick="setFilter('todo')"    >✅</button>
+    <span class="filter-count" id="filter-count">0 ENTRIES</span>
+  </div>
+
+  <!-- Entries -->
+  <div class="entries" id="entries"></div>
+
+</div>
+
+<script>
+const STORAGE_KEY = "oliver-fieldlog-v1";
+const CATS = {
+  idea:     { emoji: "💡", label: "アイデア",  placeholder: "思いついたこと、仮説、やってみたいこと…" },
+  physical: { emoji: "💪", label: "フィジカル", placeholder: "筋トレ内容、走った距離、体の感覚…" },
+  book:     { emoji: "📖", label: "読書・言葉", placeholder: "気になった一文、本のタイトル、引用…" },
+  people:   { emoji: "👥", label: "人・気づき", placeholder: "誰かと話して気づいたこと、観察…" },
+  todo:     { emoji: "✅", label: "やること",   placeholder: "忘れないうちに…" },
+};
+
+let logs = [];
+let todos = {};
+let activeCat = null;
+let filter = "all";
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) { const d = JSON.parse(raw); logs = d.logs || []; todos = d.todos || {}; }
+  } catch {}
+}
+
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ logs, todos }));
+}
+
+function selectCat(cat) {
+  activeCat = activeCat === cat ? null : cat;
+  document.querySelectorAll(".cat-tab").forEach(t => {
+    t.classList.toggle("active", t.dataset.cat === activeCat);
+    t.classList.toggle("active-" + t.dataset.cat, t.dataset.cat === activeCat);
+  });
+  const box = document.getElementById("input-box");
+  box.className = "input-box" + (activeCat ? " active-" + activeCat : "");
+  const inp = document.getElementById("log-input");
+  inp.disabled = !activeCat;
+  if (activeCat) {
+    inp.placeholder = CATS[activeCat].placeholder;
+    inp.focus();
+    document.getElementById("cat-label").style.display = "block";
+    document.getElementById("cat-label").textContent = CATS[activeCat].label.toUpperCase();
+    document.getElementById("cat-label").className = "cat-label " + activeCat;
+    document.getElementById("input-hint").textContent = "Enter で送信";
+  } else {
+    inp.placeholder = "カテゴリを選んで入力…";
+    document.getElementById("cat-label").style.display = "none";
+    document.getElementById("input-hint").textContent = "";
+  }
+  updateBtn();
+}
+
+function onInput() { updateBtn(); }
+
+function updateBtn() {
+  const btn = document.getElementById("btn-log");
+  const text = document.getElementById("log-input").value.trim();
+  const ready = activeCat && text;
+  btn.className = "btn-log" + (ready ? " ready-" + activeCat : "");
+}
+
+function onKeyDown(e) {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submitLog(); }
+}
+
+function submitLog() {
+  const text = document.getElementById("log-input").value.trim();
+  if (!text || !activeCat) return;
+  const entry = { id: Date.now(), ts: new Date().toISOString(), cat: activeCat, text };
+  logs.unshift(entry);
+  save();
+  document.getElementById("log-input").value = "";
+  updateBtn();
+  const box = document.getElementById("input-box");
+  box.classList.add("flash");
+  setTimeout(() => box.classList.remove("flash"), 500);
+  render();
+  document.getElementById("log-input").focus();
+}
+
+function toggleTodo(id) {
+  todos[id] = !todos[id];
+  save();
+  render();
+}
+
+function deleteLog(id) {
+  logs = logs.filter(l => l.id !== id);
+  save();
+  render();
+}
+
+function setFilter(f) {
+  filter = f;
+  document.getElementById("filter-all").classList.toggle("active", f === "all");
+  Object.keys(CATS).forEach(cat => {
+    const el = document.getElementById("filter-" + cat);
+    el.className = "filter-emoji" + (f === cat ? " active active-" + cat : "");
+  });
+  render();
+}
+
+function fmtTime(iso) {
+  const d = new Date(iso);
+  return d.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" });
+}
+
+function fmtDay(iso) {
+  const d = new Date(iso);
+  const today = new Date();
+  const yest = new Date(); yest.setDate(yest.getDate() - 1);
+  if (d.toDateString() === today.toDateString()) return "TODAY";
+  if (d.toDateString() === yest.toDateString()) return "YESTERDAY";
+  return d.toLocaleDateString("ja-JP", { month: "short", day: "numeric", weekday: "short" }).toUpperCase();
+}
+
+function render() {
+  const filtered = filter === "all" ? logs : logs.filter(l => l.cat === filter);
+
+  // Today count
+  const todayCount = logs.filter(l => new Date(l.ts).toDateString() === new Date().toDateString()).length;
+  document.getElementById("today-count").textContent = todayCount;
+  document.getElementById("filter-count").textContent = filtered.length + " ENTRIES";
+
+  // Group by day
+  const groups = {};
+  for (const log of filtered) {
+    const key = new Date(log.ts).toDateString();
+    if (!groups[key]) groups[key] = { label: fmtDay(log.ts), items: [] };
+    groups[key].items.push(log);
+  }
+
+  const container = document.getElementById("entries");
+  if (Object.keys(groups).length === 0) {
+    container.innerHTML = `<div class="empty"><div class="empty-icon">◈</div><div class="empty-text">NO ENTRIES YET</div></div>`;
+    return;
+  }
+
+  let html = "";
+  for (const [, group] of Object.entries(groups)) {
+    html += `<div class="day-divider">
+      <span class="day-label">${group.label}</span>
+      <div class="day-line"></div>
+      <span class="day-count">${group.items.length}</span>
+    </div>`;
+    for (const log of group.items) {
+      const c = CATS[log.cat];
+      const done = log.cat === "todo" && todos[log.id];
+      const checkBtn = log.cat === "todo"
+        ? `<button class="btn-check ${done ? 'checked-todo' : ''}" onclick="toggleTodo(${log.id})">✓</button>` : "";
+      html += `<div class="log-item ${done ? 'done' : ''}">
+        <div class="log-cat-col">
+          <span class="log-cat-emoji">${c.emoji}</span>
+          <div class="log-cat-line ${log.cat}"></div>
+        </div>
+        <div class="log-content">
+          <div class="log-text ${done ? 'done-text' : ''}">${escHtml(log.text)}</div>
+          <div class="log-time">${fmtTime(log.ts)}</div>
+        </div>
+        <div class="log-actions">
+          ${checkBtn}
+          <button class="btn-del" onclick="deleteLog(${log.id})">×</button>
+        </div>
+      </div>`;
+    }
+  }
+  container.innerHTML = html;
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+load();
+render();
+</script>
+</body>
+</html>
